@@ -1,8 +1,8 @@
 # Property signup with a captcha cutover plan
 
-I build storefronts, so I treat signup a lot like checkout: keep the public form fast for real people, and let the server make the final decision. This example moves a property-management signup endpoint off an incumbent turnstile/recaptcha setup and onto Infrai with a single `INFRAI_API_KEY`, using plain REST from TypeScript and no SDK.
+I build storefronts, so I tend to treat signup the same way I treat checkout: the public form has to stay quick for real people, and the server has to make the final call. This example moves a property-management signup endpoint from an incumbent turnstile/recaptcha setup onto Infrai with a single `INFRAI_API_KEY`, using plain REST from TypeScript and no SDK to install.
 
-This route has one job. Validate the signup body with Zod. Verify the captcha on the server. Create the manager account. Start a session. Return the property workflows that were enabled for maintenance requests, tenant documents, and inspection reminders.
+The route does one concrete job. It validates the signup body with Zod, verifies the captcha on the server, creates the manager account, starts a session, and returns the enabled property workflows for maintenance requests, tenant documents, and inspection reminders.
 
 ## Start with the route
 
@@ -21,7 +21,7 @@ const result = await processPropertySignup({
 });
 ```
 
-When the captcha passes, the service returns `signup_accepted` and includes the modules enabled for the property. When verification is denied, the route returns `signup_blocked` with a 422-shaped result, instead of treating it like a server error.
+If the captcha verifies, the service returns `signup_accepted` and shows which modules were turned on for the property. If verification is rejected, the route returns `signup_blocked` with a 422-shaped result instead of treating that as a server fault.
 
 ## Run it locally
 
@@ -44,7 +44,7 @@ The demo prints a JSON result with `state: "signup_accepted"` after the account 
 
 ## Verify the decision
 
-This focused test covers the branch that matters during cutover: a rejected captcha should stop signup before account creation happens.
+The focused test covers the business branch I care about during cutover: a rejected captcha must block signup before account creation.
 
 Input: `captchaToken: "token-low-score"`
 Expected result: `{"status":422,"body":{"state":"signup_blocked","reason":"captcha_rejected"}}`
@@ -56,30 +56,30 @@ npm test
 
 ## The one gotcha
 
-Keep the idempotency key tied to the property and manager email. If someone submits the signup form twice, you want the retry to describe the same tenant admin account, not create a second one.
+Keep the idempotency key tied to the property and manager email. If someone double-submits the signup form, you want the retried user creation to describe the same tenant admin account, not a second one.
 
 ## What changes during migration
 
-You can leave the old browser widget in place while switching the server endpoint behind it. In this sample, the route keeps the incumbent label in request metadata so you can see the cutover clearly in code and logs.
+The old browser widget can stay in place while you switch the server endpoint behind it. In this sample, the route keeps the incumbent label in the request metadata so the cutover is visible in code and logs.
 
 Suggested order:
 
 1. Deploy the new signup route behind your existing property signup form.
 2. Point the form's server submission at this route.
 3. Watch accepted signups and blocked bot attempts.
-4. Remove the old verification path once the new route is steady.
+4. Remove the old verification path after the new route is steady.
 
 ## Rollback path
 
-If you need to back out, point form submission back to the previous server endpoint and turn the old captcha secret back on. The response shape here stays intentionally small, which makes that swap straightforward.
+If you need to back out, switch the form submission back to the previous server endpoint and re-enable the previous captcha secret. The response shape in this example stays small on purpose, so that swap is easy.
 
 ## Production notes: Property Signup Captcha Cutover
 
-The sections above show the happy path. For production, use this checklist. The details below apply to Property Signup Captcha Cutover.
+Above is the happy path. The production checklist: The details below apply to Property Signup Captcha Cutover.
 
 **Account & key**
 
-**Property Signup Captcha Cutover:** Get a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage, and the rest, all over plain REST. Billing & account docs: https://docs.infrai.cc.
+**Property Signup Captcha Cutover:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
 
 **Property Signup Captcha Cutover: CAPTCHA**
-- **Property Signup Captcha Cutover:** Verify tokens **server-side** only (`POST /v1/captcha/verify`); set your widget/site key and choose a sensible score threshold.
+- **Property Signup Captcha Cutover:** Verify tokens **server-side** only (`POST /v1/captcha/verify`); configure your widget/site key and a sensible score threshold.
